@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # === Configuration ===
-CSV_FILE = "spotify_filtered_tracks.csv"
+CSV_FILE = os.path.expanduser(os.getenv("OUTPUT_CSV", "spotify_filtered_tracks.csv"))
 CACHE_FILE = "submitted_listens_cache.json"
 LISTENBRAINZ_TOKEN = os.getenv("LISTENBRAINZ_TOKEN")
 if not LISTENBRAINZ_TOKEN:
@@ -80,30 +80,41 @@ for i in range(0, len(new_listens), BATCH_SIZE):
 
     payload = {"listen_type": "import", "payload": batch}
 
-    try:
-        response = requests.post(API_URL, headers=headers, json=payload)
-        response.raise_for_status()
-        print(f"✅ Submitted batch {i // BATCH_SIZE + 1}: {len(batch)} listens")
+    max_retries = 3
+    for attempt in range(max_retries):
+        try:
+            response = requests.post(API_URL, headers=headers, json=payload, timeout=30)
+            response.raise_for_status()
+            print(f"✅ Submitted batch {i // BATCH_SIZE + 1}: {len(batch)} listens")
 
-        # 💾 Add hashes of successful batch to cache
-        submitted_cache.update(batch_hashes)
-        with open(CACHE_FILE, "w") as f:
-            json.dump(list(submitted_cache), f)
+            # 💾 Add hashes of successful batch to cache
+            submitted_cache.update(batch_hashes)
+            with open(CACHE_FILE, "w") as f:
+                json.dump(list(submitted_cache), f)
 
-        time.sleep(10)
+            time.sleep(10)
+            break  # Success, exit retry loop
 
-    except requests.exceptions.HTTPError as e:
-        print(f"❌ HTTP Error {e.response.status_code}: {e.response.text}")
+        except requests.exceptions.HTTPError as e:
+            print(f"❌ HTTP Error {e.response.status_code}: {e.response.text}")
 
-        headers = e.response.headers
-        print("\n📊 Rate limit headers:")
-        for key in ["X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"]:
-            if key in headers:
-                print(f"  {key}: {headers[key]}")
+            headers = e.response.headers
+            print("\n📊 Rate limit headers:")
+            for key in ["X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"]:
+                if key in headers:
+                    print(f"  {key}: {headers[key]}")
 
-        if e.response.status_code == 429:
-            print("🚦 Rate limit hit. Try again later.")
-        break
-    except Exception as e:
-        print(f"❌ Unexpected error: {e}")
-        break
+            if e.response.status_code == 429:
+                print("🚦 Rate limit hit. Try again later.")
+            break  # Don't retry HTTP errors
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+            if attempt < max_retries - 1:
+                wait_time = 2 ** attempt  # Exponential backoff
+                print(f"❌ Connection error: {e}. Retrying in {wait_time} seconds...")
+                time.sleep(wait_time)
+            else:
+                print(f"❌ Connection error after {max_retries} attempts: {e}")
+                break
+        except Exception as e:
+            print(f"❌ Unexpected error: {e}")
+            break
