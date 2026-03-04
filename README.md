@@ -46,7 +46,7 @@ Spotify allows you to download all your personal data, including detailed stream
 2. Click **“Request your data”**
 3. Wait for an email (can take a few days)
 4. Download the ZIP file
-5. Extract it and copy the streaming history files (e.g. `Streaming_History_Audio_0.json`, `Streaming_History_Audio_1.json`, ...) into this project folder
+4. Extract it to a folder (e.g., `/home/myUser/Desktop/my_spotify_data`)
 
 ---
 
@@ -58,8 +58,8 @@ Create a `.env` file in the same folder and add:
 # Minimum number of milliseconds a track must be played to be included
 MIN_MS_PLAYED=30000
 
-# Comma-separated list of Spotify history files
-SPOTIFY_HISTORY_FILES=Streaming_History_Audio_0.json,Streaming_History_Audio_1.json
+# Path to the unzipped Spotify data folder
+UNZIPPED_SPOTIFY_FOLDER=/path/to/your/unzipped/spotify/data
 
 # Output CSV file name
 OUTPUT_CSV=spotify_filtered_tracks.csv

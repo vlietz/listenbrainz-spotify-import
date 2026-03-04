@@ -7,19 +7,23 @@ from dotenv import load_dotenv
 load_dotenv()
 
 MIN_MS_PLAYED = int(os.getenv("MIN_MS_PLAYED", "30000"))
-OUTPUT_CSV = os.getenv("OUTPUT_CSV", "spotify_filtered_tracks.csv")
+OUTPUT_CSV = os.path.expanduser(os.getenv("OUTPUT_CSV", "spotify_filtered_tracks.csv"))
 LISTENBRAINZ_TOKEN = os.getenv("LISTENBRAINZ_TOKEN")
 
 # Validate required values
 if not LISTENBRAINZ_TOKEN:
     raise ValueError("❌ LISTENBRAINZ_TOKEN is missing from .env")
 
-files = [
-    f.strip() for f in os.getenv("SPOTIFY_HISTORY_FILES", "").split(",") if f.strip()
-]
+UNZIPPED_SPOTIFY_FOLDER = os.path.expanduser(os.getenv("UNZIPPED_SPOTIFY_FOLDER"))
+if not UNZIPPED_SPOTIFY_FOLDER:
+    raise ValueError("❌ UNZIPPED_SPOTIFY_FOLDER is not set in the .env file.")
 
+if not Path(UNZIPPED_SPOTIFY_FOLDER).exists():
+    raise ValueError(f"❌ The specified folder does not exist: {UNZIPPED_SPOTIFY_FOLDER}")
+
+files = [str(f) for f in Path(UNZIPPED_SPOTIFY_FOLDER).glob("**/*.json")]
 if not files:
-    raise ValueError("❌ SPOTIFY_HISTORY_FILES is not set or empty in the .env file.")
+    raise ValueError(f"❌ No JSON files found in the specified folder: {UNZIPPED_SPOTIFY_FOLDER}")
 
 # We'll collect all valid tracks here
 filtered_tracks = []
@@ -43,7 +47,7 @@ for file_path in files:
                 )
 
 # Output CSV
-output_file = "spotify_filtered_tracks.csv"
+output_file = OUTPUT_CSV
 with open(output_file, "w", newline="", encoding="utf-8") as csvfile:
     fieldnames = [
         "timestamp",
